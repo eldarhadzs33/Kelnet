@@ -50,3 +50,5 @@ next-env.d.ts
 /tests/e2e/.auth/
 /src/generated/
 /storage/e2e-uploads/
+/backups/
+.env.production

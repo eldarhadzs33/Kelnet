@@ -168,6 +168,7 @@ docs/              architecture, database, security, demo guide, future modules
 - [docs/DATABASE.md](docs/DATABASE.md): ER diagram, tenant-safe keys, invariants, timestamps
 - [docs/SECURITY.md](docs/SECURITY.md): authentication, tenant isolation, guest sessions, abuse limits
 - [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md): a ten-minute demo across several devices
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): running it for real restaurants (Docker, HTTPS, backups)
 - [docs/FUTURE_MODULES.md](docs/FUTURE_MODULES.md): planned modules and the path to production
 - [CHECKLIST.md](CHECKLIST.md): spec requirements and their status
 

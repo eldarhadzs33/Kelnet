@@ -1,0 +1,9 @@
+# HTTPS is automatic for a public domain (Let's Encrypt). DOMAIN comes from .env.production.
+{$DOMAIN} {
+	encode gzip zstd
+	# Caddy sets X-Forwarded-For/Proto/Host itself, which the app uses for rate limits and cookies.
+	reverse_proxy app:3000 {
+		health_uri /api/health
+		health_interval 15s
+	}
+}

@@ -1,0 +1,15 @@
+node_modules
+.next
+.git
+.env
+.env.*
+!.env.example
+!.env.production.example
+storage/uploads
+storage/e2e-uploads
+test-results
+playwright-report
+backups
+tests
+docs
+*.md
