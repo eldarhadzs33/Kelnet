@@ -1,0 +1,338 @@
+{
+  "espresso": {
+    "key": "espresso",
+    "title": "Freshly brewed cup of espresso in sunlight on kitchen counter.jpg",
+    "author": "Daniel Case",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Freshly_brewed_cup_of_espresso_in_sunlight_on_kitchen_counter.jpg"
+  },
+  "macchiato": {
+    "key": "macchiato",
+    "title": "Caffè macchiato in Hotel Moskva, Belgrade 01.jpg",
+    "author": "BuhaM",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Caff%C3%A8_macchiato_in_Hotel_Moskva,_Belgrade_01.jpg"
+  },
+  "cappuccino": {
+    "key": "cappuccino",
+    "title": "Cappuccino-cup 20230110 104449.jpg",
+    "author": "Ioacc1234red",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Cappuccino-cup_20230110_104449.jpg"
+  },
+  "latte": {
+    "key": "latte",
+    "title": "Caffe macchiato.jpg",
+    "author": "Mulo Emmanuel",
+    "license": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Caffe_macchiato.jpg"
+  },
+  "bosnian-coffee": {
+    "key": "bosnian-coffee",
+    "title": "Turkish coffee in Istanbul.jpg",
+    "author": "Tema",
+    "license": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Turkish_coffee_in_Istanbul.jpg"
+  },
+  "flat-white": {
+    "key": "flat-white",
+    "title": "Flat white coffee Highgate Cricket Club, Crouch End, London 01.jpg",
+    "author": "Acabashi",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Flat_white_coffee_Highgate_Cricket_Club,_Crouch_End,_London_01.jpg"
+  },
+  "iced-coffee": {
+    "key": "iced-coffee",
+    "title": "Cup of coffee and ice cream.jpg",
+    "author": "Ростислав Александрович Луценко",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Cup_of_coffee_and_ice_cream.jpg"
+  },
+  "tea": {
+    "key": "tea",
+    "title": "Cup of black tea.JPG",
+    "author": "AntanO",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Cup_of_black_tea.JPG"
+  },
+  "green-tea": {
+    "key": "green-tea",
+    "title": "Green Tea in Turkish Cup and Saucer 02.jpg",
+    "author": "Nizil Shah",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Green_Tea_in_Turkish_Cup_and_Saucer_02.jpg"
+  },
+  "hot-chocolate": {
+    "key": "hot-chocolate",
+    "title": "Hot chocolate (2).jpg",
+    "author": "masatoshi_ from Kyoto, Japan",
+    "license": "CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Hot_chocolate_(2).jpg"
+  },
+  "salep": {
+    "key": "salep",
+    "title": "Salep drink.jpg",
+    "author": "DesignbyNur",
+    "license": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Salep_drink.jpg"
+  },
+  "cola": {
+    "key": "cola",
+    "title": "Glass cola.jpg",
+    "author": "pic_p_ter",
+    "license": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Glass_cola.jpg"
+  },
+  "orange-soda": {
+    "key": "orange-soda",
+    "title": "Photograph of orange soft drink served within a glass in India, taken by Yogabrata Chakraborty, on August 18, 2023.jpg",
+    "author": "Billjones94",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Photograph_of_orange_soft_drink_served_within_a_glass_in_India,_taken_by_Yogabrata_Chakraborty,_on_August_18,_2023.jpg"
+  },
+  "orange-juice": {
+    "key": "orange-juice",
+    "title": "Orange juice without any fruits.jpg",
+    "author": "No machine-readable author provided. Flunse assumed (based on copyright claims).",
+    "license": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Orange_juice_without_any_fruits.jpg"
+  },
+  "lemonade": {
+    "key": "lemonade",
+    "title": "Pink lemonade in personalized mason jar glass mugs and raspberries on a table with heart napkin (16380437321).jpg",
+    "author": "Personal Creations",
+    "license": "CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Pink_lemonade_in_personalized_mason_jar_glass_mugs_and_raspberries_on_a_table_with_heart_napkin_(16380437321).jpg"
+  },
+  "mineral-water": {
+    "key": "mineral-water",
+    "title": "Glass of water ouside.jpg",
+    "author": "Kurt Kaiser",
+    "license": "CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Glass_of_water_ouside.jpg"
+  },
+  "energy-drink": {
+    "key": "energy-drink",
+    "title": "HELL energy drinks.jpg",
+    "author": "Oto Zapletal",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:HELL_energy_drinks.jpg"
+  },
+  "iced-tea": {
+    "key": "iced-tea",
+    "title": "Iced tea with ice cubes.jpg",
+    "author": "Editor at Large",
+    "license": "CC BY-SA 2.5",
+    "source": "https://commons.wikimedia.org/wiki/File:Iced_tea_with_ice_cubes.jpg"
+  },
+  "beer": {
+    "key": "beer",
+    "title": "Beer and pizza on display in a restaurant on a rustic table with focus on the glass of beer.jpg",
+    "author": "Nenad Stojkovic",
+    "license": "CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Beer_and_pizza_on_display_in_a_restaurant_on_a_rustic_table_with_focus_on_the_glass_of_beer.jpg"
+  },
+  "craft-beer": {
+    "key": "craft-beer",
+    "title": "Brouwerij Kees Barrel Project India Pale Ale 2023.jpg",
+    "author": "Mitsjol",
+    "license": "CC BY 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Brouwerij_Kees_Barrel_Project_India_Pale_Ale_2023.jpg"
+  },
+  "white-wine": {
+    "key": "white-wine",
+    "title": "Red and white wine in glass.jpg",
+    "author": "André Karwath",
+    "license": "CC BY-SA 2.5",
+    "source": "https://commons.wikimedia.org/wiki/File:Red_and_white_wine_in_glass.jpg"
+  },
+  "red-wine": {
+    "key": "red-wine",
+    "title": "Wine being poured into a glass.jpg",
+    "author": "Fabio Ingrosso",
+    "license": "CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Wine_being_poured_into_a_glass.jpg"
+  },
+  "rakija": {
+    "key": "rakija",
+    "title": "Šljivovica (Serbian Slivovitz).jpg",
+    "author": "Petar Milošević",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:%C5%A0ljivovica_(Serbian_Slivovitz).jpg"
+  },
+  "mojito": {
+    "key": "mojito",
+    "title": "Strawberry Mojito - CrystalMixer.jpg",
+    "author": "CrystalMixer - CrystalMixer.com",
+    "license": "CC BY 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Strawberry_Mojito_-_CrystalMixer.jpg"
+  },
+  "aperol-spritz": {
+    "key": "aperol-spritz",
+    "title": "Aperol Spritz - Santa Ynez Kitchen - Sarah Stierch.jpg",
+    "author": "Missvain",
+    "license": "CC BY 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Aperol_Spritz_-_Santa_Ynez_Kitchen_-_Sarah_Stierch.jpg"
+  },
+  "cuba-libre": {
+    "key": "cuba-libre",
+    "title": "Cuba Libre.jpg",
+    "author": "Martin Belam (currybet)",
+    "license": "CC BY-SA 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Cuba_Libre.jpg"
+  },
+  "pina-colada": {
+    "key": "pina-colada",
+    "title": "Piña colada, Mazatlán, 30 de noviembre de 2022 02.jpg",
+    "author": "El Nuevo Doge",
+    "license": "CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Pi%C3%B1a_colada,_Mazatl%C3%A1n,_30_de_noviembre_de_2022_02.jpg"
+  },
+  "omelette": {
+    "key": "omelette",
+    "title": "Omelette on a plate.jpg",
+    "author": "Infrogmation of New Orleans",
+    "license": "CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Omelette_on_a_plate.jpg"
+  },
+  "breakfast": {
+    "key": "breakfast",
+    "title": "Full English breakfast at the Chalet Cafe, Cowfold, West Sussex, England.jpg",
+    "author": "Acabashi",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Full_English_breakfast_at_the_Chalet_Cafe,_Cowfold,_West_Sussex,_England.jpg"
+  },
+  "avocado-toast": {
+    "key": "avocado-toast",
+    "title": "Avocado toast with sesame seeds.jpg",
+    "author": "Jami430",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Avocado_toast_with_sesame_seeds.jpg"
+  },
+  "chicken-sandwich": {
+    "key": "chicken-sandwich",
+    "title": "Chicken sandwich.jpg",
+    "author": "Tmannya",
+    "license": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Chicken_sandwich.jpg"
+  },
+  "cheeseburger": {
+    "key": "cheeseburger",
+    "title": "Cheeseburger with onions at Hatfield Heath Festival 2017.jpg",
+    "author": "Acabashi",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Cheeseburger_with_onions_at_Hatfield_Heath_Festival_2017.jpg"
+  },
+  "chicken-burger": {
+    "key": "chicken-burger",
+    "title": "Fried chicken burger .jpg",
+    "author": "Kurt Kaiser",
+    "license": "CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Fried_chicken_burger_.jpg"
+  },
+  "pizza-margherita": {
+    "key": "pizza-margherita",
+    "title": "Margherita Originale.JPG",
+    "author": "Mario56",
+    "license": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Margherita_Originale.JPG"
+  },
+  "pizza-capricciosa": {
+    "key": "pizza-capricciosa",
+    "title": "Pizza capricciosa.jpg",
+    "author": "Phil Whitehouse from London, United Kingdom",
+    "license": "CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Pizza_capricciosa.jpg"
+  },
+  "fries": {
+    "key": "fries",
+    "title": "Cajun fries from Popeyes Louisiana Kitchen, Stratford, Ontario, 2025-08-04.jpg",
+    "author": "Chris Woodrich",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Cajun_fries_from_Popeyes_Louisiana_Kitchen,_Stratford,_Ontario,_2025-08-04.jpg"
+  },
+  "caesar-salad": {
+    "key": "caesar-salad",
+    "title": "Caesar Salad - Purezza 2023-11-22.jpg",
+    "author": "Andy Li",
+    "license": "CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Caesar_Salad_-_Purezza_2023-11-22.jpg"
+  },
+  "pancakes": {
+    "key": "pancakes",
+    "title": "Belgian milk chocolate crêpe - Oui Crêperie 2025-06-18.jpg",
+    "author": "Andy Li",
+    "license": "CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Belgian_milk_chocolate_cr%C3%AApe_-_Oui_Cr%C3%AAperie_2025-06-18.jpg"
+  },
+  "cheesecake": {
+    "key": "cheesecake",
+    "title": "Cheesecake with slice cut out.jpg",
+    "author": "Martin van Dam",
+    "license": "CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Cheesecake_with_slice_cut_out.jpg"
+  },
+  "tiramisu": {
+    "key": "tiramisu",
+    "title": "Dolce Tiramisù monoporzione.jpg",
+    "author": "Anna.Massini",
+    "license": "CC BY 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Dolce_Tiramis%C3%B9_monoporzione.jpg"
+  },
+  "baklava": {
+    "key": "baklava",
+    "title": "Baklava - Turkish special, 80-ply.JPEG",
+    "author": "Kultigin",
+    "license": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Baklava_-_Turkish_special,_80-ply.JPEG"
+  },
+  "hookah": {
+    "key": "hookah",
+    "title": "Hookah Pipes at a Hookah lounge by Don Ramey Logan.jpg",
+    "author": "Don Ramey Logan",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Hookah_Pipes_at_a_Hookah_lounge_by_Don_Ramey_Logan.jpg"
+  },
+  "hookah-2": {
+    "key": "hookah-2",
+    "title": "Flickr - DavidDennisPhotos.com - Hookah-Shisha Pipes.jpg",
+    "author": "David Dennis from Scotts Valley, CA, USA",
+    "license": "CC BY-SA 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Flickr_-_DavidDennisPhotos.com_-_Hookah-Shisha_Pipes.jpg"
+  },
+  "hookah-3": {
+    "key": "hookah-3",
+    "title": "Gili Trawangan (island), Hookah at night, Indonesia.jpg",
+    "author": "Vyacheslav Argenberg",
+    "license": "CC BY 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Gili_Trawangan_(island),_Hookah_at_night,_Indonesia.jpg"
+  },
+  "club-sandwich": {
+    "key": "club-sandwich",
+    "title": "Club-sandwich.jpg",
+    "author": "Memm",
+    "license": "CC BY 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Club-sandwich.jpg"
+  },
+  "nachos": {
+    "key": "nachos",
+    "title": "Nachos-cheese (cropped).jpg",
+    "author": "chee.hong from Kuala Lumpur, Malaysia",
+    "license": "CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Nachos-cheese_(cropped).jpg"
+  },
+  "chocolate-souffle": {
+    "key": "chocolate-souffle",
+    "title": "Chocolate lava cake.jpg",
+    "author": "sanctumsolitude",
+    "license": "CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Chocolate_lava_cake.jpg"
+  },
+  "virgin-mojito": {
+    "key": "virgin-mojito",
+    "title": "Homemade Mint Lemonade,Bangladesh.jpg",
+    "author": "Evening42",
+    "license": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Homemade_Mint_Lemonade,Bangladesh.jpg"
+  }
+}

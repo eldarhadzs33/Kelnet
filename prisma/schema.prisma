@@ -1,0 +1,546 @@
+// SmartOrder – multi-tenant restaurant ordering platform.
+//
+// Conventions
+// - All primary keys are UUIDs.
+// - Money is stored as integer minor units (1 KM = 100 "feninga"). Never floats.
+// - Every tenant-owned table carries `restaurantId`. Child → parent relations inside a tenant
+//   use composite foreign keys `(parentId, restaurantId)` so the database itself rejects
+//   cross-tenant associations (e.g. an order item pointing at another restaurant's product).
+// - "One open X per Y" rules are enforced with nullable unique "key" columns that are set while
+//   the record is active and cleared when it is closed (works like a partial unique index).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ──────────────────────────────────────────────────────────────────
+
+enum UserRole {
+  SUPER_ADMIN
+  MANAGER
+  WAITER
+  KITCHEN
+  BAR
+}
+
+enum RestaurantStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum OrderStatus {
+  PENDING // Narudžba poslana – waiting for waiter approval
+  ACCEPTED // Narudžba prihvaćena – routed, nothing started yet
+  IN_PREPARATION // U pripremi
+  READY // Spremna – all items ready
+  DELIVERED // Dostavljena
+  REJECTED // Odbijena
+  CANCELLED // Otkazana
+}
+
+enum OrderItemStatus {
+  PENDING // order not yet approved
+  QUEUED // approved, waiting at its station
+  IN_PROGRESS
+  READY
+  DELIVERED
+  CANCELLED
+}
+
+enum PreparationStation {
+  KITCHEN
+  BAR
+  WAITER
+}
+
+enum OrderSource {
+  CUSTOMER
+  STAFF
+}
+
+enum TableSessionStatus {
+  OPEN
+  CLOSED
+}
+
+enum ServiceRequestType {
+  CALL_WAITER
+  BILL
+}
+
+enum ServiceRequestReason {
+  ADDITIONAL_ORDER
+  MENU_QUESTION
+  NEED_HELP
+  OTHER
+}
+
+enum ServiceRequestStatus {
+  OPEN
+  RESOLVED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+}
+
+enum BillStatus {
+  OPEN
+  PAYMENT_REQUESTED
+  PAID
+  CANCELLED
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  EXPIRED
+}
+
+enum ModuleType {
+  CORE_ORDERING
+  KITCHEN_DISPLAY
+  BAR_DISPLAY
+  RESERVATIONS
+  ADVANCED_ANALYTICS
+  MULTILINGUAL_MENU
+  PROMOTIONS
+  FLOOR_PLAN
+  CUSTOMER_FEEDBACK
+}
+
+// ─── Platform ───────────────────────────────────────────────────────────────
+
+model PlatformSettings {
+  id                       Int      @id @default(1)
+  platformName             String   @default("SmartOrder")
+  supportEmail             String?
+  defaultMonthlyPriceMinor Int      @default(4900)
+  defaultTrialDays         Int      @default(14)
+  updatedAt                DateTime @updatedAt @db.Timestamptz(3)
+}
+
+model Restaurant {
+  id           String           @id @default(uuid()) @db.Uuid
+  name         String
+  slug         String           @unique
+  businessType String?
+  city         String?
+  status       RestaurantStatus @default(ACTIVE)
+  /// Monotonic per-restaurant order number counter (incremented atomically).
+  orderCounter Int              @default(0)
+  createdAt    DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @db.Timestamptz(3)
+
+  settings        RestaurantSettings?
+  subscription    Subscription?
+  modules         RestaurantModule[]
+  memberships     RestaurantMembership[]
+  tables          Table[]
+  tableSessions   TableSession[]
+  customerSession CustomerSession[]
+  categories      Category[]
+  products        Product[]
+  orders          Order[]
+  orderItems      OrderItem[]
+  statusHistory   OrderStatusHistory[]
+  serviceRequests ServiceRequest[]
+  bills           Bill[]
+  payments        Payment[]
+  auditLogs       AuditLog[]
+
+  @@index([status])
+}
+
+model RestaurantSettings {
+  restaurantId  String  @id @db.Uuid
+  description   String?
+  logoUrl       String?
+  primaryColor  String  @default("#059669")
+  accentColor   String  @default("#f59e0b")
+  address       String?
+  phone         String?
+  email         String?
+  /// [{ day: 0-6 (Mon=0), open: "07:00", close: "23:00", closed: false }]
+  openingHours  Json?
+  currencyLabel String  @default("KM")
+
+  /// Master switch for customer ordering from QR codes.
+  orderingEnabled               Boolean @default(true)
+  /// If true a waiter must open the table visit before customers can order.
+  requireWaiterOpen             Boolean @default(false)
+  /// If true customers must enter the visit PIN shown to the waiter.
+  requireTablePin               Boolean @default(false)
+  customerSessionTtlMinutes     Int     @default(240)
+  maxItemQuantity               Int     @default(20)
+  maxOrderValueMinor            Int     @default(50000)
+  maxPendingOrdersPerSession    Int     @default(3)
+  serviceRequestCooldownSeconds Int     @default(60)
+
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+}
+
+model RestaurantModule {
+  id           String     @id @default(uuid()) @db.Uuid
+  restaurantId String     @db.Uuid
+  module       ModuleType
+  enabled      Boolean    @default(false)
+  updatedAt    DateTime   @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, module])
+}
+
+model Subscription {
+  id                String             @id @default(uuid()) @db.Uuid
+  restaurantId      String             @unique @db.Uuid
+  monthlyPriceMinor Int
+  status            SubscriptionStatus @default(TRIAL)
+  startDate         DateTime           @db.Timestamptz(3)
+  expiresAt         DateTime           @db.Timestamptz(3)
+  trialEndsAt       DateTime?          @db.Timestamptz(3)
+  notes             String?
+  createdAt         DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime           @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+}
+
+// ─── Users & access ─────────────────────────────────────────────────────────
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique
+  name         String
+  phone        String?
+  passwordHash String
+  /// Platform-level super administrator (not bound to a restaurant).
+  isSuperAdmin Boolean   @default(false)
+  active       Boolean   @default(true)
+  lastLoginAt  DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+
+  memberships RestaurantMembership[]
+  payments    Payment[]
+  auditLogs   AuditLog[]
+}
+
+model RestaurantMembership {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  restaurantId String   @db.Uuid
+  role         UserRole
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, restaurantId])
+  @@index([restaurantId, role])
+}
+
+// ─── Tables & visits ────────────────────────────────────────────────────────
+
+model Table {
+  id               String    @id @default(uuid()) @db.Uuid
+  restaurantId     String    @db.Uuid
+  number           Int
+  name             String
+  capacity         Int       @default(4)
+  active           Boolean   @default(true)
+  /// Secret token encoded in the public QR code. Rotate if compromised.
+  qrToken          String    @unique
+  qrTokenRotatedAt DateTime? @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  sessions   TableSession[]
+
+  @@unique([id, restaurantId])
+  @@unique([restaurantId, number])
+}
+
+model TableSession {
+  id             String             @id @default(uuid()) @db.Uuid
+  restaurantId   String             @db.Uuid
+  tableId        String             @db.Uuid
+  status         TableSessionStatus @default(OPEN)
+  /// Equals tableId while OPEN, NULL when CLOSED → at most one open visit per table.
+  activeTableKey String?            @unique @db.Uuid
+  pin            String?
+  pinExpiresAt   DateTime?          @db.Timestamptz(3)
+  openedByUserId String?            @db.Uuid
+  closedByUserId String?            @db.Uuid
+  openedAt       DateTime           @default(now()) @db.Timestamptz(3)
+  closedAt       DateTime?          @db.Timestamptz(3)
+  lastActivityAt DateTime           @default(now()) @db.Timestamptz(3)
+
+  restaurant       Restaurant        @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  table            Table             @relation(fields: [tableId, restaurantId], references: [id, restaurantId])
+  customerSessions CustomerSession[]
+  orders           Order[]
+  serviceRequests  ServiceRequest[]
+  bill             Bill?
+
+  @@unique([id, restaurantId])
+  @@index([restaurantId, status])
+  @@index([tableId, openedAt])
+}
+
+/// An authorised customer device for one table visit. Only the SHA-256 hash of the
+/// bearer token (stored in an httpOnly cookie on the device) is persisted.
+model CustomerSession {
+  id             String    @id @default(uuid()) @db.Uuid
+  restaurantId   String    @db.Uuid
+  tableSessionId String    @db.Uuid
+  tokenHash      String    @unique
+  expiresAt      DateTime  @db.Timestamptz(3)
+  revokedAt      DateTime? @db.Timestamptz(3)
+  userAgent      String?
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  lastSeenAt     DateTime  @default(now()) @db.Timestamptz(3)
+
+  restaurant   Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  tableSession TableSession @relation(fields: [tableSessionId, restaurantId], references: [id, restaurantId])
+
+  @@index([tableSessionId])
+}
+
+// ─── Menu ───────────────────────────────────────────────────────────────────
+
+model Category {
+  id           String    @id @default(uuid()) @db.Uuid
+  restaurantId String    @db.Uuid
+  name         String
+  slug         String
+  description  String?
+  sortOrder    Int       @default(0)
+  active       Boolean   @default(true)
+  archivedAt   DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  products   Product[]
+
+  @@unique([id, restaurantId])
+  @@unique([restaurantId, slug])
+  @@index([restaurantId, sortOrder])
+}
+
+model Product {
+  id           String             @id @default(uuid()) @db.Uuid
+  restaurantId String             @db.Uuid
+  categoryId   String             @db.Uuid
+  name         String
+  slug         String
+  description  String?
+  priceMinor   Int
+  imageUrl     String?
+  station      PreparationStation
+  available    Boolean            @default(true)
+  popular      Boolean            @default(false)
+  sortOrder    Int                @default(0)
+  archivedAt   DateTime?          @db.Timestamptz(3)
+  createdAt    DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime           @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  category   Category    @relation(fields: [categoryId, restaurantId], references: [id, restaurantId])
+  orderItems OrderItem[]
+
+  @@unique([id, restaurantId])
+  @@unique([restaurantId, slug])
+  @@index([restaurantId, categoryId, sortOrder])
+}
+
+// ─── Orders ─────────────────────────────────────────────────────────────────
+
+model Order {
+  id                 String      @id @default(uuid()) @db.Uuid
+  restaurantId       String      @db.Uuid
+  tableSessionId     String      @db.Uuid
+  orderNumber        Int
+  status             OrderStatus @default(PENDING)
+  source             OrderSource @default(CUSTOMER)
+  customerSessionId  String?     @db.Uuid
+  createdByUserId    String?     @db.Uuid
+  /// Client-generated key: re-submitting the same cart returns the existing order.
+  idempotencyKey     String?
+  note               String?
+  totalMinor         Int
+  rejectionReason    String?
+  cancellationReason String?
+  acceptedAt         DateTime?   @db.Timestamptz(3)
+  acceptedByUserId   String?     @db.Uuid
+  readyAt            DateTime?   @db.Timestamptz(3)
+  deliveredAt        DateTime?   @db.Timestamptz(3)
+  deliveredByUserId  String?     @db.Uuid
+  createdAt          DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime    @updatedAt @db.Timestamptz(3)
+
+  restaurant    Restaurant           @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  tableSession  TableSession         @relation(fields: [tableSessionId, restaurantId], references: [id, restaurantId])
+  items         OrderItem[]
+  statusHistory OrderStatusHistory[]
+
+  @@unique([id, restaurantId])
+  @@unique([restaurantId, orderNumber])
+  @@unique([restaurantId, idempotencyKey])
+  @@index([restaurantId, status, createdAt])
+  @@index([tableSessionId])
+}
+
+model OrderItem {
+  id             String             @id @default(uuid()) @db.Uuid
+  restaurantId   String             @db.Uuid
+  orderId        String             @db.Uuid
+  productId      String             @db.Uuid
+  /// Snapshot of product data at order time (history survives menu edits).
+  productName    String
+  unitPriceMinor Int
+  quantity       Int
+  lineTotalMinor Int
+  note           String?
+  /// Station the product is assigned to in the menu (snapshot).
+  productStation PreparationStation
+  /// Station that actually handles the item (falls back to WAITER if module disabled).
+  station        PreparationStation
+  status         OrderItemStatus    @default(PENDING)
+  startedAt      DateTime?          @db.Timestamptz(3)
+  readyAt        DateTime?          @db.Timestamptz(3)
+  deliveredAt    DateTime?          @db.Timestamptz(3)
+  createdAt      DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime           @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  order      Order      @relation(fields: [orderId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  product    Product    @relation(fields: [productId, restaurantId], references: [id, restaurantId])
+
+  @@index([restaurantId, station, status])
+  @@index([orderId])
+  @@index([productId])
+}
+
+model OrderStatusHistory {
+  id           String       @id @default(uuid()) @db.Uuid
+  restaurantId String       @db.Uuid
+  orderId      String       @db.Uuid
+  fromStatus   OrderStatus?
+  toStatus     OrderStatus
+  actorUserId  String?      @db.Uuid
+  /// CUSTOMER | STAFF | SYSTEM
+  actorType    String
+  reason       String?
+  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  order      Order      @relation(fields: [orderId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+}
+
+// ─── Service & billing ──────────────────────────────────────────────────────
+
+model ServiceRequest {
+  id                String                @id @default(uuid()) @db.Uuid
+  restaurantId      String                @db.Uuid
+  tableSessionId    String                @db.Uuid
+  type              ServiceRequestType
+  reason            ServiceRequestReason?
+  paymentMethod     PaymentMethod?
+  note              String?
+  status            ServiceRequestStatus  @default(OPEN)
+  /// "<tableSessionId>:<type>" while OPEN, NULL afterwards → no duplicate open requests.
+  openKey           String?               @unique
+  customerSessionId String?               @db.Uuid
+  resolvedByUserId  String?               @db.Uuid
+  createdAt         DateTime              @default(now()) @db.Timestamptz(3)
+  resolvedAt        DateTime?             @db.Timestamptz(3)
+
+  restaurant   Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  tableSession TableSession @relation(fields: [tableSessionId, restaurantId], references: [id, restaurantId])
+
+  @@index([restaurantId, status, createdAt])
+  @@index([tableSessionId])
+}
+
+/// Internal bill (order summary) for one table visit. Not a fiscal receipt.
+model Bill {
+  id                     String         @id @default(uuid()) @db.Uuid
+  restaurantId           String         @db.Uuid
+  tableSessionId         String         @unique @db.Uuid
+  status                 BillStatus     @default(OPEN)
+  requestedPaymentMethod PaymentMethod?
+  requestedAt            DateTime?      @db.Timestamptz(3)
+  /// Final total frozen at payment time.
+  totalMinor             Int            @default(0)
+  paidAt                 DateTime?      @db.Timestamptz(3)
+  closedByUserId         String?        @db.Uuid
+  createdAt              DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime       @updatedAt @db.Timestamptz(3)
+
+  restaurant   Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  tableSession TableSession @relation(fields: [tableSessionId, restaurantId], references: [id, restaurantId])
+  payment      Payment?
+
+  @@unique([id, restaurantId])
+  @@unique([tableSessionId, restaurantId])
+  @@index([restaurantId, status, paidAt])
+}
+
+model Payment {
+  id               String        @id @default(uuid()) @db.Uuid
+  restaurantId     String        @db.Uuid
+  /// Unique: a bill can have only one successful payment record.
+  billId           String        @unique @db.Uuid
+  method           PaymentMethod
+  amountMinor      Int
+  receivedByUserId String?       @db.Uuid
+  createdAt        DateTime      @default(now()) @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  bill       Bill       @relation(fields: [billId, restaurantId], references: [id, restaurantId])
+  receivedBy User?      @relation(fields: [receivedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([billId, restaurantId])
+  @@index([restaurantId, createdAt])
+}
+
+// ─── Audit ──────────────────────────────────────────────────────────────────
+
+model AuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String?  @db.Uuid
+  actorUserId  String?  @db.Uuid
+  action       String
+  entityType   String
+  entityId     String?
+  metadata     Json?
+  ipAddress    String?
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  restaurant Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  actor      User?       @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([restaurantId, createdAt])
+  @@index([createdAt])
+}

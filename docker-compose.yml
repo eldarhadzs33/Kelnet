@@ -1,0 +1,29 @@
+# Local development infrastructure for SmartOrder.
+# Usage: docker compose up -d
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: smartorder-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-smartorder}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-smartorder_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-smartorder}
+      # Readable local times in psql. The app pins its own sessions to UTC (src/server/pg-session.ts),
+      # which @prisma/adapter-pg requires, so this does not change what is stored.
+      TZ: Europe/Sarajevo
+    ports:
+      - "${POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - smartorder_pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  smartorder_pgdata:
+    name: smartorder_pgdata

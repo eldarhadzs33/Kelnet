@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Bistro Most">
+  <rect width="128" height="128" rx="32" fill="#0e7490"/>
+  <path d="M24 84c12-34 68-34 80 0" fill="none" stroke="#fff7ed" stroke-width="6" stroke-linecap="round"/>
+  <path d="M20 84h88" stroke="#fff7ed" stroke-width="6" stroke-linecap="round"/>
+  <path d="M28 96c8 4 16 4 24 0s16-4 24 0 16 4 24 0" fill="none" stroke="#fb923c" stroke-width="4" stroke-linecap="round"/>
+</svg>

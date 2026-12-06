@@ -1,0 +1,7 @@
+import { parseBody, parseId, staffRoute } from "@/server/http/handler";
+import { updateProduct } from "@/server/services/menu.service";
+import { productSchema } from "@/features/menu/schemas";
+
+export const PUT = staffRoute<{ id: string }>({ area: "manager" }, async ({ req, ctx, params }) =>
+  updateProduct(ctx, parseId(params.id, "Proizvod"), await parseBody(req, productSchema)),
+);

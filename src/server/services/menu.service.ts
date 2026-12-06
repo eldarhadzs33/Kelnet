@@ -1,0 +1,246 @@
+import "server-only";
+import { db } from "@/server/db";
+import { AppError, notFound } from "@/lib/errors";
+import { audit } from "@/server/audit";
+import type { StaffContext } from "@/server/authorization/context";
+import type { CategoryInput, ProductInput } from "@/features/menu/schemas";
+import { slugify } from "./tenant";
+
+// ─── Public menu ────────────────────────────────────────────────────────────
+
+export async function getPublicRestaurant(slug: string) {
+  const restaurant = await db.restaurant.findUnique({
+    where: { slug },
+    include: { settings: true, modules: { where: { enabled: true }, select: { module: true } } },
+  });
+  if (!restaurant || !restaurant.settings) return null;
+  const s = restaurant.settings;
+  return {
+    id: restaurant.id,
+    name: restaurant.name,
+    slug: restaurant.slug,
+    businessType: restaurant.businessType,
+    city: restaurant.city,
+    active: restaurant.status === "ACTIVE",
+    orderingEnabled:
+      restaurant.status === "ACTIVE" &&
+      s.orderingEnabled &&
+      restaurant.modules.some((m) => m.module === "CORE_ORDERING"),
+    description: s.description,
+    logoUrl: s.logoUrl,
+    primaryColor: s.primaryColor,
+    accentColor: s.accentColor,
+    address: s.address,
+    phone: s.phone,
+    openingHours: s.openingHours,
+    currencyLabel: s.currencyLabel,
+    maxItemQuantity: s.maxItemQuantity,
+  };
+}
+export type PublicRestaurant = NonNullable<Awaited<ReturnType<typeof getPublicRestaurant>>>;
+
+/** Customer-facing menu: active categories with non-archived products (unavailable ones flagged). */
+export async function getPublicMenu(slug: string) {
+  const restaurant = await getPublicRestaurant(slug);
+  if (!restaurant || !restaurant.active) throw notFound("Objekat");
+  const categories = await db.category.findMany({
+    where: { restaurantId: restaurant.id, active: true, archivedAt: null },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    include: {
+      products: {
+        where: { archivedAt: null },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          priceMinor: true,
+          imageUrl: true,
+          available: true,
+          popular: true,
+        },
+      },
+    },
+  });
+  return {
+    restaurant,
+    categories: categories
+      .filter((c) => c.products.length > 0)
+      .map((c) => ({ id: c.id, name: c.name, slug: c.slug, description: c.description, products: c.products })),
+  };
+}
+export type PublicMenu = Awaited<ReturnType<typeof getPublicMenu>>;
+
+// ─── Manager: categories ────────────────────────────────────────────────────
+
+export async function listMenuForManager(ctx: StaffContext) {
+  const categories = await db.category.findMany({
+    where: { restaurantId: ctx.restaurantId, archivedAt: null },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    include: {
+      products: { orderBy: [{ archivedAt: "asc" }, { sortOrder: "asc" }, { name: "asc" }] },
+    },
+  });
+  return { categories };
+}
+
+async function uniqueSlug(base: string, exists: (slug: string) => Promise<boolean>): Promise<string> {
+  const root = slugify(base) || "stavka";
+  let slug = root;
+  for (let i = 2; await exists(slug); i++) slug = `${root}-${i}`;
+  return slug;
+}
+
+export async function createCategory(ctx: StaffContext, input: CategoryInput) {
+  const slug = await uniqueSlug(input.name, async (s) =>
+    Boolean(
+      await db.category.findUnique({ where: { restaurantId_slug: { restaurantId: ctx.restaurantId, slug: s } } }),
+    ),
+  );
+  const max = await db.category.aggregate({ where: { restaurantId: ctx.restaurantId }, _max: { sortOrder: true } });
+  return db.category.create({
+    data: {
+      restaurantId: ctx.restaurantId,
+      name: input.name,
+      slug,
+      description: input.description || null,
+      active: input.active,
+      sortOrder: (max._max.sortOrder ?? 0) + 1,
+    },
+  });
+}
+
+export async function updateCategory(ctx: StaffContext, id: string, input: CategoryInput) {
+  const category = await db.category.findFirst({ where: { id, restaurantId: ctx.restaurantId } });
+  if (!category) throw notFound("Kategorija");
+  return db.category.update({
+    where: { id },
+    data: { name: input.name, description: input.description || null, active: input.active },
+  });
+}
+
+/** Archive a category. Its products disappear from the menu but stay in order history. */
+export async function archiveCategory(ctx: StaffContext, id: string) {
+  const category = await db.category.findFirst({ where: { id, restaurantId: ctx.restaurantId } });
+  if (!category) throw notFound("Kategorija");
+  const now = new Date();
+  await db.$transaction([
+    db.category.update({ where: { id }, data: { archivedAt: now, active: false } }),
+    db.product.updateMany({
+      where: { categoryId: id, restaurantId: ctx.restaurantId, archivedAt: null },
+      data: { archivedAt: now },
+    }),
+  ]);
+  await audit({
+    restaurantId: ctx.restaurantId,
+    actorUserId: ctx.userId,
+    action: "category.archive",
+    entityType: "Category",
+    entityId: id,
+    metadata: { name: category.name },
+  });
+  return { id };
+}
+
+export async function reorderCategories(ctx: StaffContext, ids: string[]) {
+  const owned = await db.category.findMany({
+    where: { restaurantId: ctx.restaurantId, id: { in: ids } },
+    select: { id: true },
+  });
+  if (owned.length !== new Set(ids).size) throw new AppError("NOT_FOUND", "Kategorija nije pronađena.");
+  await db.$transaction(ids.map((id, index) => db.category.update({ where: { id }, data: { sortOrder: index + 1 } })));
+  return { ok: true };
+}
+
+// ─── Manager: products ──────────────────────────────────────────────────────
+
+async function assertCategory(ctx: StaffContext, categoryId: string) {
+  const category = await db.category.findFirst({
+    where: { id: categoryId, restaurantId: ctx.restaurantId, archivedAt: null },
+  });
+  if (!category) throw new AppError("VALIDATION", "Odabrana kategorija ne postoji.");
+}
+
+export async function createProduct(ctx: StaffContext, input: ProductInput) {
+  await assertCategory(ctx, input.categoryId);
+  const slug = await uniqueSlug(input.name, async (s) =>
+    Boolean(await db.product.findUnique({ where: { restaurantId_slug: { restaurantId: ctx.restaurantId, slug: s } } })),
+  );
+  const max = await db.product.aggregate({
+    where: { restaurantId: ctx.restaurantId, categoryId: input.categoryId },
+    _max: { sortOrder: true },
+  });
+  const product = await db.product.create({
+    data: {
+      restaurantId: ctx.restaurantId,
+      categoryId: input.categoryId,
+      name: input.name,
+      slug,
+      description: input.description || null,
+      priceMinor: input.priceMinor,
+      station: input.station,
+      available: input.available,
+      popular: input.popular,
+      imageUrl: input.imageUrl || null,
+      sortOrder: (max._max.sortOrder ?? 0) + 1,
+    },
+  });
+  await audit({
+    restaurantId: ctx.restaurantId,
+    actorUserId: ctx.userId,
+    action: "product.create",
+    entityType: "Product",
+    entityId: product.id,
+    metadata: { name: product.name, priceMinor: product.priceMinor },
+  });
+  return product;
+}
+
+/**
+ * Update a product. Price changes only affect future orders – order items keep their own
+ * price snapshot.
+ */
+export async function updateProduct(ctx: StaffContext, id: string, input: ProductInput) {
+  const product = await db.product.findFirst({ where: { id, restaurantId: ctx.restaurantId } });
+  if (!product) throw notFound("Proizvod");
+  await assertCategory(ctx, input.categoryId);
+  const updated = await db.product.update({
+    where: { id },
+    data: {
+      categoryId: input.categoryId,
+      name: input.name,
+      description: input.description || null,
+      priceMinor: input.priceMinor,
+      station: input.station,
+      available: input.available,
+      popular: input.popular,
+      imageUrl: input.imageUrl || null,
+    },
+  });
+  if (product.priceMinor !== updated.priceMinor) {
+    await audit({
+      restaurantId: ctx.restaurantId,
+      actorUserId: ctx.userId,
+      action: "product.price_change",
+      entityType: "Product",
+      entityId: id,
+      metadata: { name: updated.name, from: product.priceMinor, to: updated.priceMinor },
+    });
+  }
+  return updated;
+}
+
+export async function setProductArchived(ctx: StaffContext, id: string, archived: boolean) {
+  const product = await db.product.findFirst({ where: { id, restaurantId: ctx.restaurantId } });
+  if (!product) throw notFound("Proizvod");
+  const updated = await db.product.update({ where: { id }, data: { archivedAt: archived ? new Date() : null } });
+  await audit({
+    restaurantId: ctx.restaurantId,
+    actorUserId: ctx.userId,
+    action: archived ? "product.archive" : "product.restore",
+    entityType: "Product",
+    entityId: id,
+    metadata: { name: product.name },
+  });
+  return updated;
+}
