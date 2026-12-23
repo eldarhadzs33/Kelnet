@@ -96,10 +96,20 @@ export function OrderView({ slug, placed }: { slug: string; placed: string | nul
         ) : (
           <div className="space-y-6">
             <BillSummary data={data} />
-            <div className="grid grid-cols-2 gap-2">
-              <CallWaiterButton slug={slug} state={data} size="lg" className="h-14 text-[15px] whitespace-normal" />
-              <BillButton slug={slug} state={data} size="lg" className="h-14 text-[15px] whitespace-normal" />
-            </div>
+            {/* The bill can only be requested once something is on it (an approved order). */}
+            {(data.bill?.totalMinor ?? 0) > 0 ? (
+              <div className="grid grid-cols-2 gap-2">
+                <CallWaiterButton slug={slug} state={data} size="lg" className="h-14 text-[15px] whitespace-normal" />
+                <BillButton slug={slug} state={data} size="lg" className="h-14 text-[15px] whitespace-normal" />
+              </div>
+            ) : (
+              <CallWaiterButton
+                slug={slug}
+                state={data}
+                size="lg"
+                className="h-14 w-full text-[15px] whitespace-normal"
+              />
+            )}
 
             <section aria-labelledby="orders-heading" className="space-y-4">
               <div className="flex items-center justify-between">

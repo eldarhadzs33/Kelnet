@@ -39,7 +39,7 @@ import {
 import { useRestaurant } from "./restaurant-context";
 import { Notice, ProductImage, RestaurantLogo, TableChip } from "./bits";
 import { ProductSheet } from "./product-sheet";
-import { BillButton, CallWaiterButton } from "./service-actions";
+import { CallWaiterButton } from "./service-actions";
 
 export type MenuNotice = "waiting" | "disabled" | "invalid" | "rate" | null;
 
@@ -580,10 +580,7 @@ function Dock({
             <span className="num font-semibold">{formatMoney(totalMinor)}</span>
           </Link>
         ) : state?.state === "VALID" ? (
-          <div className="grid grid-cols-2 gap-2">
-            <CallWaiterButton slug={slug} state={state} size="lg" className="h-12 text-sm whitespace-normal" />
-            <BillButton slug={slug} state={state} size="lg" className="h-12 text-sm whitespace-normal" />
-          </div>
+          <CallWaiterButton slug={slug} state={state} size="lg" className="h-12 w-full text-sm whitespace-normal" />
         ) : null}
       </div>
     </div>
