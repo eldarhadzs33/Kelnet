@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/server/db";
-import { AppError, notFound } from "@/lib/errors";
+import { AppError, conflict, isForeignKeyViolation, notFound } from "@/lib/errors";
 import { audit } from "@/server/audit";
 import type { StaffContext } from "@/server/authorization/context";
 import type { CategoryInput, ProductInput } from "@/features/menu/schemas";
@@ -243,4 +243,72 @@ export async function setProductArchived(ctx: StaffContext, id: string, archived
     metadata: { name: product.name },
   });
   return updated;
+}
+
+const HAS_HISTORY = "ima historiju narudžbi i ne može se trajno obrisati. Arhivirajte ga umjesto toga.";
+
+/**
+ * Permanently delete a product. Only possible while it has never been ordered: order history
+ * and revenue reports reference products, so those must be archived instead.
+ */
+export async function deleteProduct(ctx: StaffContext, id: string) {
+  const product = await db.product.findFirst({ where: { id, restaurantId: ctx.restaurantId } });
+  if (!product) throw notFound("Proizvod");
+  const ordered = await db.orderItem.count({ where: { productId: id, restaurantId: ctx.restaurantId } });
+  if (ordered > 0) throw conflict(`Proizvod „${product.name}“ ${HAS_HISTORY}`);
+  try {
+    await db.product.delete({ where: { id } });
+  } catch (error) {
+    // An order was placed between the check and the delete.
+    if (isForeignKeyViolation(error)) throw conflict(`Proizvod „${product.name}“ ${HAS_HISTORY}`);
+    throw error;
+  }
+  await audit({
+    restaurantId: ctx.restaurantId,
+    actorUserId: ctx.userId,
+    action: "product.delete",
+    entityType: "Product",
+    entityId: id,
+    metadata: { name: product.name },
+  });
+  return { id };
+}
+
+/**
+ * Permanently delete a category together with its products. Refused if any of its products
+ * was ever ordered (archive the category instead).
+ */
+export async function deleteCategory(ctx: StaffContext, id: string) {
+  const category = await db.category.findFirst({ where: { id, restaurantId: ctx.restaurantId } });
+  if (!category) throw notFound("Kategorija");
+  const ordered = await db.orderItem.count({
+    where: { restaurantId: ctx.restaurantId, product: { categoryId: id } },
+  });
+  if (ordered > 0) {
+    throw conflict(
+      `Kategorija „${category.name}“ sadrži proizvode koji imaju historiju narudžbi. Arhivirajte je umjesto toga.`,
+    );
+  }
+  try {
+    await db.$transaction([
+      db.product.deleteMany({ where: { categoryId: id, restaurantId: ctx.restaurantId } }),
+      db.category.delete({ where: { id } }),
+    ]);
+  } catch (error) {
+    if (isForeignKeyViolation(error)) {
+      throw conflict(
+        `Kategorija „${category.name}“ sadrži proizvode koji imaju historiju narudžbi. Arhivirajte je umjesto toga.`,
+      );
+    }
+    throw error;
+  }
+  await audit({
+    restaurantId: ctx.restaurantId,
+    actorUserId: ctx.userId,
+    action: "category.delete",
+    entityType: "Category",
+    entityId: id,
+    metadata: { name: category.name },
+  });
+  return { id };
 }

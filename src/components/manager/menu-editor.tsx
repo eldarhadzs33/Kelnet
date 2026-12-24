@@ -12,6 +12,7 @@ import {
   Archive,
   Flame,
   FolderPlus,
+  Trash2,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -41,6 +42,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { EmptyState, PageHeader } from "@/components/shared/feedback";
 import { Confirm } from "@/components/shared/confirm";
+import { DeleteDialog } from "@/components/shared/delete-dialog";
 import { ProductImage } from "@/components/customer/bits";
 import { api, fieldErrors } from "@/lib/api-client";
 import { formatMoney, minorToInput, parseMoneyInput } from "@/lib/money";
@@ -200,6 +202,8 @@ function CategoryPanel({
   const live = category.products.filter((p) => !p.archivedAt);
   const archived = category.products.filter((p) => p.archivedAt);
   const [showArchived, setShowArchived] = useState(false);
+  const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
+  const [deletingCategory, setDeletingCategory] = useState(false);
 
   return (
     <section className="rounded-xl border bg-card" aria-labelledby="cat-title">
@@ -237,6 +241,10 @@ function CategoryPanel({
               })
             }
           />
+          <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setDeletingCategory(true)}>
+            <Trash2 />
+            Obriši
+          </Button>
         </div>
       </header>
 
@@ -318,6 +326,10 @@ function CategoryPanel({
                     <Archive />
                     Arhiviraj
                   </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" onSelect={() => setDeletingProduct(p)}>
+                    <Trash2 />
+                    Obriši trajno
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </li>
@@ -352,12 +364,56 @@ function CategoryPanel({
                     <ArchiveRestore />
                     Vrati u meni
                   </Button>
+                  <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeletingProduct(p)}>
+                    <Trash2 />
+                    Obriši
+                  </Button>
                 </li>
               ))}
             </ul>
           ) : null}
         </div>
       ) : null}
+
+      <DeleteDialog
+        open={deletingProduct !== null}
+        onOpenChange={(o) => !o && setDeletingProduct(null)}
+        title={`Trajno obrisati ${deletingProduct?.name ?? "proizvod"}?`}
+        description={
+          <>
+            <p>Proizvod se briše zauvijek i ne može se vratiti.</p>
+            <p>
+              Ako je ikada naručen, brisanje nije moguće jer bi se izgubila historija narudžbi. Tada ga arhivirajte.
+            </p>
+          </>
+        }
+        onConfirm={() =>
+          deletingProduct &&
+          mutate.mutate({
+            url: `/api/manager/products/${deletingProduct.id}`,
+            method: "DELETE",
+            success: `${deletingProduct.name} je trajno obrisan`,
+          })
+        }
+      />
+      <DeleteDialog
+        open={deletingCategory}
+        onOpenChange={setDeletingCategory}
+        title={`Trajno obrisati kategoriju ${category.name}?`}
+        description={
+          <>
+            <p>Kategorija i svi njeni proizvodi ({category.products.length}) brišu se zauvijek.</p>
+            <p>Ako je bilo koji od proizvoda ikada naručen, brisanje nije moguće. Tada kategoriju arhivirajte.</p>
+          </>
+        }
+        onConfirm={() =>
+          mutate.mutate({
+            url: `/api/manager/categories/${category.id}/permanent`,
+            method: "DELETE",
+            success: "Kategorija je trajno obrisana",
+          })
+        }
+      />
     </section>
   );
 }

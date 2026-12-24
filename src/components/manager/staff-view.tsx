@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { KeyRound, MoreHorizontal, Pencil, UserPlus, UsersRound } from "lucide-react";
+import { KeyRound, MoreHorizontal, Pencil, Trash2, UserPlus, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -35,6 +35,7 @@ import type { Jsonify } from "@/lib/jsonify";
 import type { listStaff } from "@/server/services/staff.service";
 import { STAFF_ROLES } from "@/features/staff/schemas";
 import { Field } from "./menu-editor";
+import { DeleteDialog } from "@/components/shared/delete-dialog";
 import { useManagerMutation } from "./use-manager-mutation";
 
 type Member = Jsonify<Awaited<ReturnType<typeof listStaff>>>[number];
@@ -45,6 +46,8 @@ export function StaffView() {
   const [dialog, setDialog] = useState<
     { kind: "create" } | { kind: "edit"; member: Member } | { kind: "password"; member: Member } | null
   >(null);
+  const [deleting, setDeleting] = useState<Member | null>(null);
+  const mutate = useManagerMutation([KEY]);
   const staff = q.data?.staff ?? [];
 
   return (
@@ -123,6 +126,12 @@ export function StaffView() {
                           <KeyRound />
                           Nova lozinka
                         </DropdownMenuItem>
+                        {m.isSelf ? null : (
+                          <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(m)}>
+                            <Trash2 />
+                            Obriši nalog
+                          </DropdownMenuItem>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
@@ -132,6 +141,28 @@ export function StaffView() {
           </Table>
         )}
       </div>
+      <DeleteDialog
+        open={deleting !== null}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        title={`Trajno obrisati ${deleting?.name ?? "zaposlenika"}?`}
+        description={
+          <>
+            <p>Nalog se briše zauvijek, a zaposlenik se više ne može prijaviti. Email se može ponovo koristiti.</p>
+            <p>
+              Naplate i zapisi aktivnosti koje je napravio ostaju, ali bez njegovog imena. Ako samo želite spriječiti
+              prijavu, deaktivirajte nalog.
+            </p>
+          </>
+        }
+        onConfirm={() =>
+          deleting &&
+          mutate.mutate({
+            url: `/api/manager/staff/${deleting.membershipId}`,
+            method: "DELETE",
+            success: `${deleting.name} je trajno obrisan`,
+          })
+        }
+      />
       {dialog?.kind === "create" ? <CreateDialog onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === "edit" ? <EditDialog member={dialog.member} onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === "password" ? <PasswordDialog member={dialog.member} onClose={() => setDialog(null)} /> : null}

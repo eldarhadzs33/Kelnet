@@ -1,7 +1,7 @@
 import "server-only";
 import QRCode from "qrcode";
 import { db } from "@/server/db";
-import { AppError, isUniqueViolation, notFound } from "@/lib/errors";
+import { AppError, conflict, isForeignKeyViolation, isUniqueViolation, notFound } from "@/lib/errors";
 import { audit } from "@/server/audit";
 import type { StaffContext } from "@/server/authorization/context";
 import type { TableInput } from "@/features/tables/schemas";
@@ -132,4 +132,31 @@ export async function getPrintableCards(ctx: StaffContext, tableId?: string) {
     },
     cards,
   };
+}
+
+/**
+ * Permanently delete a table and its QR code. Only possible while no visit was ever recorded
+ * at it: visits carry orders and bills. Used tables can be deactivated instead.
+ */
+export async function deleteTable(ctx: StaffContext, id: string) {
+  const table = await db.table.findFirst({ where: { id, restaurantId: ctx.restaurantId } });
+  if (!table) throw notFound("Sto");
+  const message = `Sto ${table.number} ima historiju posjeta i ne može se trajno obrisati. Deaktivirajte ga umjesto toga.`;
+  const visits = await db.tableSession.count({ where: { tableId: id, restaurantId: ctx.restaurantId } });
+  if (visits > 0) throw conflict(message);
+  try {
+    await db.table.delete({ where: { id } });
+  } catch (error) {
+    if (isForeignKeyViolation(error)) throw conflict(message);
+    throw error;
+  }
+  await audit({
+    restaurantId: ctx.restaurantId,
+    actorUserId: ctx.userId,
+    action: "table.delete",
+    entityType: "Table",
+    entityId: id,
+    metadata: { number: table.number, name: table.name },
+  });
+  return { id };
 }

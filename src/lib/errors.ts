@@ -65,3 +65,9 @@ export function isUniqueViolation(error: unknown, field?: string): boolean {
   if (!field) return true;
   return JSON.stringify(e.meta ?? {}).includes(field);
 }
+
+/** Prisma foreign-key violation (P2003): the row is still referenced by another table. */
+export function isForeignKeyViolation(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  return (error as { code?: string }).code === "P2003";
+}

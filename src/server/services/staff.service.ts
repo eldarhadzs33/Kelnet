@@ -115,3 +115,33 @@ export async function resetStaffPassword(ctx: StaffContext, membershipId: string
   });
   return { ok: true };
 }
+
+/**
+ * Permanently remove a staff member from this restaurant. If the account belongs to no other
+ * restaurant it is deleted completely, so the email can be used again. Payments and audit
+ * entries they made stay, but no longer show who made them.
+ */
+export async function deleteStaff(ctx: StaffContext, membershipId: string) {
+  const membership = await getMembership(ctx, membershipId);
+  if (membership.userId === ctx.userId) {
+    throw new AppError("FORBIDDEN", "Ne možete obrisati vlastiti nalog.");
+  }
+  await db.$transaction(async (tx) => {
+    await tx.restaurantMembership.delete({ where: { id: membership.id } });
+    const remaining = await tx.restaurantMembership.count({ where: { userId: membership.userId } });
+    const deleteUser = remaining === 0 && !membership.user.isSuperAdmin;
+    if (deleteUser) await tx.user.delete({ where: { id: membership.userId } });
+    await audit(
+      {
+        restaurantId: ctx.restaurantId,
+        actorUserId: ctx.userId,
+        action: "staff.delete",
+        entityType: "User",
+        entityId: membership.userId,
+        metadata: { email: membership.user.email, role: membership.role, accountDeleted: deleteUser },
+      },
+      tx,
+    );
+  });
+  return { id: membershipId };
+}

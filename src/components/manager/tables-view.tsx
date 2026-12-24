@@ -5,7 +5,17 @@ import { useQuery } from "@tanstack/react-query";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Download, ExternalLink, MoreHorizontal, Pencil, Plus, Printer, QrCode, RefreshCcw } from "lucide-react";
+import {
+  Download,
+  ExternalLink,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Printer,
+  QrCode,
+  RefreshCcw,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -42,6 +52,7 @@ import { cn } from "@/lib/utils";
 import type { Jsonify } from "@/lib/jsonify";
 import type { listTablesForManager } from "@/server/services/table.service";
 import { Field } from "./menu-editor";
+import { DeleteDialog } from "@/components/shared/delete-dialog";
 import { useManagerMutation } from "./use-manager-mutation";
 
 type TableRow = Jsonify<Awaited<ReturnType<typeof listTablesForManager>>>[number];
@@ -51,6 +62,7 @@ export function TablesView() {
   const q = useQuery({ queryKey: KEY, queryFn: () => api<{ tables: TableRow[] }>("/api/manager/tables") });
   const [editing, setEditing] = useState<{ table: TableRow | null } | null>(null);
   const [rotating, setRotating] = useState<TableRow | null>(null);
+  const [deleting, setDeleting] = useState<TableRow | null>(null);
   const mutate = useManagerMutation([KEY]);
   const tables = q.data?.tables ?? [];
 
@@ -122,6 +134,10 @@ export function TablesView() {
                       <RefreshCcw />
                       Novi QR kod
                     </DropdownMenuItem>
+                    <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(t)}>
+                      <Trash2 />
+                      Obriši sto
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
@@ -177,6 +193,26 @@ export function TablesView() {
           onClose={() => setEditing(null)}
         />
       ) : null}
+
+      <DeleteDialog
+        open={deleting !== null}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        title={`Trajno obrisati sto ${deleting?.number ?? ""}?`}
+        description={
+          <>
+            <p>Sto i njegov QR kod brišu se zauvijek. Odštampani kodovi prestaju važiti.</p>
+            <p>Ako je za stolom ikada bilo posjeta, brisanje nije moguće. Tada sto deaktivirajte.</p>
+          </>
+        }
+        onConfirm={() =>
+          deleting &&
+          mutate.mutate({
+            url: `/api/manager/tables/${deleting.id}`,
+            method: "DELETE",
+            success: `Sto ${deleting.number} je trajno obrisan`,
+          })
+        }
+      />
 
       <AlertDialog open={rotating !== null} onOpenChange={(o) => !o && setRotating(null)}>
         <AlertDialogContent>
