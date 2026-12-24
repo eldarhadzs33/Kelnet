@@ -134,6 +134,7 @@ const AUDIT_ACTION_LABEL: Record<string, string> = {
   "product.available": "Proizvod ponovo dostupan",
   "product.unavailable": "Proizvod označen nedostupnim",
   "category.archive": "Kategorija arhivirana",
+  "category.restore": "Kategorija vraćena",
   "category.delete": "Kategorija trajno obrisana",
   "table.create": "Sto dodan",
   "table.delete": "Sto trajno obrisan",

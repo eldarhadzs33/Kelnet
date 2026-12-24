@@ -43,6 +43,7 @@ import {
 import { EmptyState, PageHeader } from "@/components/shared/feedback";
 import { Confirm } from "@/components/shared/confirm";
 import { DeleteDialog } from "@/components/shared/delete-dialog";
+import { formatDateTime } from "@/lib/time";
 import { ProductImage } from "@/components/customer/bits";
 import { api, fieldErrors } from "@/lib/api-client";
 import { formatMoney, minorToInput, parseMoneyInput } from "@/lib/money";
@@ -56,6 +57,7 @@ import { useManagerMutation } from "./use-manager-mutation";
 
 type MenuData = Jsonify<Awaited<ReturnType<typeof listMenuForManager>>>;
 type Category = MenuData["categories"][number];
+type ArchivedCategory = MenuData["archivedCategories"][number];
 type Product = Category["products"][number];
 
 const MENU_KEY = ["manager", "menu"];
@@ -63,6 +65,7 @@ const MENU_KEY = ["manager", "menu"];
 export function MenuEditor() {
   const menu = useQuery({ queryKey: MENU_KEY, queryFn: () => api<MenuData>("/api/manager/categories") });
   const categories = useMemo(() => menu.data?.categories ?? [], [menu.data]);
+  const archivedCategories = menu.data?.archivedCategories ?? [];
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = categories.find((c) => c.id === selectedId) ?? categories[0] ?? null;
   const [categoryDialog, setCategoryDialog] = useState<{ category: Category | null } | null>(null);
@@ -168,6 +171,8 @@ export function MenuEditor() {
         </div>
       )}
 
+      {archivedCategories.length > 0 ? <ArchivedCategories categories={archivedCategories} /> : null}
+
       {categoryDialog ? (
         <CategoryDialog
           category={categoryDialog.category}
@@ -184,6 +189,76 @@ export function MenuEditor() {
         />
       ) : null}
     </>
+  );
+}
+
+function ArchivedCategories({ categories }: { categories: ArchivedCategory[] }) {
+  const mutate = useManagerMutation([MENU_KEY]);
+  const [deleting, setDeleting] = useState<ArchivedCategory | null>(null);
+
+  return (
+    <section className="mt-6 rounded-xl border bg-card" aria-labelledby="archived-cats">
+      <header className="border-b p-4">
+        <h2 id="archived-cats" className="flex items-center gap-2 text-lg font-semibold">
+          <Archive className="size-5 text-muted-foreground" aria-hidden />
+          Arhivirane kategorije ({categories.length})
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Skrivene su od gostiju. Vratite kategoriju u meni ili je obrišite zauvijek.
+        </p>
+      </header>
+      <ul className="divide-y">
+        {categories.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <div className="min-w-0">
+              <p className="truncate font-medium">{c.name}</p>
+              <p className="text-xs text-muted-foreground">
+                {c._count.products} proizvoda · arhivirano {formatDateTime(c.archivedAt!)}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={mutate.isPending}
+                onClick={() =>
+                  mutate.mutate({
+                    url: `/api/manager/categories/${c.id}/restore`,
+                    success: `${c.name} je vraćena u meni`,
+                  })
+                }
+              >
+                <ArchiveRestore />
+                Vrati u meni
+              </Button>
+              <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleting(c)}>
+                <Trash2 />
+                Obriši
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <DeleteDialog
+        open={deleting !== null}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        title={`Trajno obrisati kategoriju ${deleting?.name ?? ""}?`}
+        description={
+          <>
+            <p>Kategorija i svi njeni proizvodi ({deleting?._count.products ?? 0}) brišu se zauvijek.</p>
+            <p>Ako je bilo koji od proizvoda ikada naručen, brisanje nije moguće. Tada je ostavite arhiviranu.</p>
+          </>
+        }
+        onConfirm={() =>
+          deleting &&
+          mutate.mutate({
+            url: `/api/manager/categories/${deleting.id}/permanent`,
+            method: "DELETE",
+            success: "Kategorija je trajno obrisana",
+          })
+        }
+      />
+    </section>
   );
 }
 

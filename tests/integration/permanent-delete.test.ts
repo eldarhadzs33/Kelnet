@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { db } from "@/server/db";
-import { createCategory, createProduct, deleteCategory, deleteProduct } from "@/server/services/menu.service";
+import {
+  archiveCategory,
+  createCategory,
+  createProduct,
+  deleteCategory,
+  deleteProduct,
+  listMenuForManager,
+  restoreCategory,
+  setProductArchived,
+} from "@/server/services/menu.service";
 import { createTable, deleteTable } from "@/server/services/table.service";
 import { createStaff, deleteStaff } from "@/server/services/staff.service";
 import { codeOf, product, staff, table } from "./helpers";
@@ -152,6 +161,64 @@ describe("permanent delete (manager)", () => {
       });
       expect(await codeOf(deleteStaff(urban, waiter.id))).toBe("NOT_FOUND");
       expect(await db.user.findUnique({ where: { email: "waiter@central.test" } })).not.toBeNull();
+    });
+  });
+
+  describe("archived categories", () => {
+    const newProduct = (m: Awaited<ReturnType<typeof staff>>, categoryId: string) =>
+      createProduct(m, {
+        categoryId,
+        name: `Proizvod ${uniq()}`,
+        priceMinor: 400,
+        station: "BAR",
+        available: true,
+        popular: false,
+      });
+
+    it("lists an archived category and restores it with the products archived with it", async () => {
+      const m = await staff("manager@central.test");
+      const cat = await createCategory(m, { name: `Arhiva ${uniq()}`, active: true });
+      const withCategory = await newProduct(m, cat.id);
+      const alone = await newProduct(m, cat.id);
+      await setProductArchived(m, alone.id, true); // archived on its own, earlier
+
+      await archiveCategory(m, cat.id);
+      let menu = await listMenuForManager(m);
+      expect(menu.categories.some((c) => c.id === cat.id)).toBe(false);
+      const listed = menu.archivedCategories.find((c) => c.id === cat.id);
+      expect(listed?._count.products).toBe(2);
+
+      const result = await restoreCategory(m, cat.id);
+      expect(result.products).toBe(1);
+      menu = await listMenuForManager(m);
+      expect(menu.archivedCategories.some((c) => c.id === cat.id)).toBe(false);
+      const back = menu.categories.find((c) => c.id === cat.id);
+      expect(back?.active).toBe(true);
+      expect(back?.products.find((p) => p.id === withCategory.id)?.archivedAt).toBeNull();
+      expect(back?.products.find((p) => p.id === alone.id)?.archivedAt).not.toBeNull();
+      expect(await db.auditLog.count({ where: { action: "category.restore", entityId: cat.id } })).toBe(1);
+
+      await deleteCategory(m, cat.id);
+    });
+
+    it("can delete an archived category for good", async () => {
+      const m = await staff("manager@central.test");
+      const cat = await createCategory(m, { name: `Brisanje ${uniq()}`, active: true });
+      await newProduct(m, cat.id);
+      await archiveCategory(m, cat.id);
+      await deleteCategory(m, cat.id);
+      expect(await db.category.findUnique({ where: { id: cat.id } })).toBeNull();
+    });
+
+    it("refuses to restore a category that is not archived, or another restaurant's", async () => {
+      const m = await staff("manager@central.test");
+      const urban = await staff("manager@urban.test");
+      const cat = await createCategory(m, { name: `Aktivna ${uniq()}`, active: true });
+      expect(await codeOf(restoreCategory(m, cat.id))).toBe("CONFLICT");
+      await archiveCategory(m, cat.id);
+      expect(await codeOf(restoreCategory(urban, cat.id))).toBe("NOT_FOUND");
+      expect((await listMenuForManager(urban)).archivedCategories.some((c) => c.id === cat.id)).toBe(false);
+      await deleteCategory(m, cat.id);
     });
   });
 });

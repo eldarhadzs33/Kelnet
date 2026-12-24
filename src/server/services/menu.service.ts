@@ -74,14 +74,22 @@ export type PublicMenu = Awaited<ReturnType<typeof getPublicMenu>>;
 // ─── Manager: categories ────────────────────────────────────────────────────
 
 export async function listMenuForManager(ctx: StaffContext) {
-  const categories = await db.category.findMany({
-    where: { restaurantId: ctx.restaurantId, archivedAt: null },
-    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    include: {
-      products: { orderBy: [{ archivedAt: "asc" }, { sortOrder: "asc" }, { name: "asc" }] },
-    },
-  });
-  return { categories };
+  const [categories, archivedCategories] = await Promise.all([
+    db.category.findMany({
+      where: { restaurantId: ctx.restaurantId, archivedAt: null },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      include: {
+        products: { orderBy: [{ archivedAt: "asc" }, { sortOrder: "asc" }, { name: "asc" }] },
+      },
+    }),
+    // Archived categories, newest first, so a manager can bring one back or delete it for good.
+    db.category.findMany({
+      where: { restaurantId: ctx.restaurantId, archivedAt: { not: null } },
+      orderBy: { archivedAt: "desc" },
+      include: { _count: { select: { products: true } } },
+    }),
+  ]);
+  return { categories, archivedCategories };
 }
 
 async function uniqueSlug(base: string, exists: (slug: string) => Promise<boolean>): Promise<string> {
@@ -311,4 +319,31 @@ export async function deleteCategory(ctx: StaffContext, id: string) {
     metadata: { name: category.name },
   });
   return { id };
+}
+
+/**
+ * Bring an archived category back. Products archived together with it return too; products
+ * that were archived on their own earlier stay archived.
+ */
+export async function restoreCategory(ctx: StaffContext, id: string) {
+  const category = await db.category.findFirst({ where: { id, restaurantId: ctx.restaurantId } });
+  if (!category) throw notFound("Kategorija");
+  if (!category.archivedAt) throw conflict(`Kategorija „${category.name}“ nije arhivirana.`);
+  const [, restored] = await db.$transaction([
+    db.category.update({ where: { id }, data: { archivedAt: null, active: true } }),
+    // archiveCategory stamps the category and its products with the same instant.
+    db.product.updateMany({
+      where: { categoryId: id, restaurantId: ctx.restaurantId, archivedAt: category.archivedAt },
+      data: { archivedAt: null },
+    }),
+  ]);
+  await audit({
+    restaurantId: ctx.restaurantId,
+    actorUserId: ctx.userId,
+    action: "category.restore",
+    entityType: "Category",
+    entityId: id,
+    metadata: { name: category.name, products: restored.count },
+  });
+  return { id, products: restored.count };
 }
