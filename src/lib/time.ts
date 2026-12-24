@@ -4,6 +4,9 @@ import { addDays, differenceInMinutes, format, startOfDay, startOfWeek } from "d
 /** All business reporting uses the restaurant's local time zone. */
 export const BUSINESS_TZ = "Europe/Sarajevo";
 
+/** 24-hour time of day, "00:00" to "23:59". */
+export const TIME_24H = /^([01]\d|2[0-3]):[0-5]\d$/;
+
 const toTz = (d: Date | string | number) => new TZDate(new Date(d), BUSINESS_TZ);
 
 /** 24h time: "14:05" */

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { hexColor } from "@/features/menu/schemas";
+import { TIME_24H } from "@/lib/time";
 
 const optionalText = (max: number) =>
   z
@@ -14,8 +15,8 @@ export const openingHoursSchema = z
   .array(
     z.object({
       day: z.number().int().min(0).max(6),
-      open: z.string().regex(/^\d{2}:\d{2}$/),
-      close: z.string().regex(/^\d{2}:\d{2}$/),
+      open: z.string().regex(TIME_24H),
+      close: z.string().regex(TIME_24H),
       closed: z.boolean(),
     }),
   )

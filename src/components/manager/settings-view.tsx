@@ -12,10 +12,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/shared/feedback";
+import { TimeField24 } from "@/components/shared/time-field";
 import { api, fieldErrors } from "@/lib/api-client";
 import { formatMoney, minorToInput, parseMoneyInput } from "@/lib/money";
 import { MODULE_LABEL, SUBSCRIPTION_STATUS_LABEL } from "@/lib/labels";
-import { formatDate, WEEKDAY_NAMES } from "@/lib/time";
+import { formatDate, TIME_24H, WEEKDAY_NAMES } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import type { Jsonify } from "@/lib/jsonify";
 import type { ModuleType, SubscriptionStatus } from "@/generated/prisma/enums";
@@ -45,8 +46,8 @@ const form = z.object({
   hours: z.array(
     z.object({
       day: z.number(),
-      open: z.string().regex(/^\d{2}:\d{2}$/, "HH:MM"),
-      close: z.string().regex(/^\d{2}:\d{2}$/, "HH:MM"),
+      open: z.string().regex(TIME_24H, "HH:MM"),
+      close: z.string().regex(TIME_24H, "HH:MM"),
       closed: z.boolean(),
     }),
   ),
@@ -238,19 +239,31 @@ function SettingsForm({ data }: { data: Settings }) {
               >
                 <span className="text-sm font-medium">{WEEKDAY_NAMES[h.day]}</span>
                 <div className="flex items-center gap-2 sm:contents">
-                  <Input
-                    type="time"
-                    aria-label={`${WEEKDAY_NAMES[h.day]} otvara`}
-                    disabled={closed}
-                    className="w-28"
-                    {...f.register(`hours.${i}.open`)}
+                  <Controller
+                    control={f.control}
+                    name={`hours.${i}.open`}
+                    render={({ field }) => (
+                      <TimeField24
+                        label={`${WEEKDAY_NAMES[h.day]} otvara`}
+                        value={field.value}
+                        onChange={field.onChange}
+                        disabled={closed}
+                        className="w-32"
+                      />
+                    )}
                   />
-                  <Input
-                    type="time"
-                    aria-label={`${WEEKDAY_NAMES[h.day]} zatvara`}
-                    disabled={closed}
-                    className="w-28"
-                    {...f.register(`hours.${i}.close`)}
+                  <Controller
+                    control={f.control}
+                    name={`hours.${i}.close`}
+                    render={({ field }) => (
+                      <TimeField24
+                        label={`${WEEKDAY_NAMES[h.day]} zatvara`}
+                        value={field.value}
+                        onChange={field.onChange}
+                        disabled={closed}
+                        className="w-32"
+                      />
+                    )}
                   />
                 </div>
                 <Controller
