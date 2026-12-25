@@ -141,22 +141,24 @@ model Restaurant {
   createdAt    DateTime         @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime         @updatedAt @db.Timestamptz(3)
 
-  settings        RestaurantSettings?
-  subscription    Subscription?
-  modules         RestaurantModule[]
-  memberships     RestaurantMembership[]
-  tables          Table[]
-  tableSessions   TableSession[]
-  customerSession CustomerSession[]
-  categories      Category[]
-  products        Product[]
-  orders          Order[]
-  orderItems      OrderItem[]
-  statusHistory   OrderStatusHistory[]
-  serviceRequests ServiceRequest[]
-  bills           Bill[]
-  payments        Payment[]
-  auditLogs       AuditLog[]
+  settings         RestaurantSettings?
+  subscription     Subscription?
+  modules          RestaurantModule[]
+  memberships      RestaurantMembership[]
+  tables           Table[]
+  tableSessions    TableSession[]
+  customerSession  CustomerSession[]
+  categories       Category[]
+  products         Product[]
+  orders           Order[]
+  orderItems       OrderItem[]
+  statusHistory    OrderStatusHistory[]
+  serviceRequests  ServiceRequest[]
+  bills            Bill[]
+  payments         Payment[]
+  auditLogs        AuditLog[]
+  shifts           Shift[]
+  shiftAssignments ShiftAssignment[]
 
   @@index([status])
 }
@@ -249,11 +251,55 @@ model RestaurantMembership {
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @db.Timestamptz(3)
 
-  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant       Restaurant        @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  shiftAssignments ShiftAssignment[]
 
+  @@unique([id, restaurantId])
   @@unique([userId, restaurantId])
   @@index([restaurantId, role])
+}
+
+// ─── Shifts & table sections ────────────────────────────────────────────────
+
+/// A recurring work shift, e.g. "Jutarnja" 07:00–15:00. Applies every day.
+/// endTime <= startTime means the shift runs past midnight (e.g. 22:00–06:00).
+model Shift {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String   @db.Uuid
+  name         String
+  /// "HH:MM", 24-hour, restaurant local time.
+  startTime    String
+  endTime      String
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  restaurant  Restaurant        @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  assignments ShiftAssignment[]
+
+  @@unique([id, restaurantId])
+  @@index([restaurantId, sortOrder])
+}
+
+/// A section: tables tableFrom..tableTo (inclusive, by table number) served by one staff
+/// member during one shift. Sections of the same shift never overlap (checked in the service).
+model ShiftAssignment {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String   @db.Uuid
+  shiftId      String   @db.Uuid
+  membershipId String   @db.Uuid
+  tableFrom    Int
+  tableTo      Int
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  restaurant Restaurant           @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  shift      Shift                @relation(fields: [shiftId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  membership RestaurantMembership @relation(fields: [membershipId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+
+  @@index([shiftId])
+  @@index([membershipId])
 }
 
 // ─── Tables & visits ────────────────────────────────────────────────────────

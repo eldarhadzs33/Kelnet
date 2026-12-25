@@ -10,6 +10,8 @@ import { startOfBusinessDay } from "@/lib/time";
 import { SERVICE_REASON_LABEL } from "@/lib/labels";
 import { openTableSession } from "./customer-session.service";
 import { getSettingsOrThrow } from "./tenant";
+import { getCurrentSections } from "./shift.service";
+import { describeTableNumbers, inRange } from "@/features/shifts/domain";
 
 export interface WaiterTableCard {
   id: string;
@@ -26,6 +28,8 @@ export interface WaiterTableCard {
   openCallCount: number;
   billRequested: { method: string | null } | null;
   pin: string | null;
+  /** Who serves this table in the current shift(s); empty when it is in nobody's section. */
+  section: { names: string[]; mine: boolean };
 }
 
 export interface WaiterAlert {
@@ -43,7 +47,7 @@ export interface WaiterAlert {
 /** Everything the waiter dashboard needs in one round-trip (polled every ~1.5 s). */
 export async function getWaiterOverview(ctx: StaffContext) {
   const today = startOfBusinessDay();
-  const [tables, completedToday] = await Promise.all([
+  const [tables, completedToday, sections] = await Promise.all([
     db.table.findMany({
       where: { restaurantId: ctx.restaurantId, active: true },
       orderBy: { number: "asc" },
@@ -73,7 +77,12 @@ export async function getWaiterOverview(ctx: StaffContext) {
     db.order.count({
       where: { restaurantId: ctx.restaurantId, status: "DELIVERED", deliveredAt: { gte: today } },
     }),
+    getCurrentSections(ctx),
   ]);
+  const sectionOf = (tableNumber: number) => {
+    const covering = sections.assignments.filter((a) => inRange(tableNumber, a));
+    return { names: [...new Set(covering.map((a) => a.name))], mine: covering.some((a) => a.mine) };
+  };
 
   const alerts: WaiterAlert[] = [];
   const cards: WaiterTableCard[] = tables.map((table) => {
@@ -94,6 +103,7 @@ export async function getWaiterOverview(ctx: StaffContext) {
         openCallCount: 0,
         billRequested: null,
         pin: null,
+        section: sectionOf(table.number),
       };
     }
     const orderStatuses = session.orders.map((o) => o.status);
@@ -166,6 +176,7 @@ export async function getWaiterOverview(ctx: StaffContext) {
       openCallCount: session.serviceRequests.filter((r) => r.type === "CALL_WAITER").length,
       billRequested: billRequest ? { method: billRequest.paymentMethod } : null,
       pin: session.pin,
+      section: sectionOf(table.number),
     };
   });
 
@@ -173,9 +184,16 @@ export async function getWaiterOverview(ctx: StaffContext) {
   const priority: Record<WaiterAlert["kind"], number> = { BILL: 0, NEW_ORDER: 1, READY: 2, CALL_WAITER: 3 };
   alerts.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || priority[a.kind] - priority[b.kind]);
 
+  const myTableNumbers = cards.filter((c) => c.section.mine).map((c) => c.number);
   return {
     tables: cards,
     alerts,
+    shift: {
+      /** Shifts on right now, e.g. "Jutarnja (07:00–15:00)". */
+      names: sections.shiftNames,
+      /** The caller's own tables this shift, e.g. "1–5, 9"; null when they have no section. */
+      myTables: myTableNumbers.length > 0 ? describeTableNumbers(myTableNumbers) : null,
+    },
     counters: {
       freeTables: cards.filter((c) => c.status === "FREE").length,
       occupiedTables: cards.filter((c) => c.status !== "FREE").length,

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BellRing,
+  CalendarClock,
   CheckCheck,
   ChefHat,
   CircleDashed,
@@ -27,7 +28,7 @@ import { useStaffAction } from "@/components/staff/use-staff-action";
 import { TableSheet } from "./table-sheet";
 import { WAITER_KEYS, type WaiterAlertData, type WaiterOverview, type WaiterTable } from "./types";
 
-type Filter = "all" | "attention" | "occupied" | "free";
+type Filter = "all" | "mine" | "attention" | "occupied" | "free";
 
 const ALERT_STYLE: Record<WaiterAlertData["kind"], { icon: LucideIcon; color: string }> = {
   NEW_ORDER: { icon: Sparkles, color: "var(--status-new)" },
@@ -50,6 +51,8 @@ export function WaiterDashboard() {
   const tables = useMemo(() => {
     const all = data?.tables ?? [];
     switch (filter) {
+      case "mine":
+        return all.filter((t) => t.section.mine);
       case "attention":
         return all.filter(needsAttention);
       case "occupied":
@@ -125,11 +128,32 @@ export function WaiterDashboard() {
               aria-label="Filter stolova"
             >
               <ToggleGroupItem value="all">Svi</ToggleGroupItem>
+              {data.shift.myTables ? (
+                <ToggleGroupItem value="mine">
+                  Moji ({data.tables.filter((t) => t.section.mine).length})
+                </ToggleGroupItem>
+              ) : null}
               <ToggleGroupItem value="attention">Pažnja ({attentionCount})</ToggleGroupItem>
               <ToggleGroupItem value="occupied">Zauzeti</ToggleGroupItem>
               <ToggleGroupItem value="free">Slobodni</ToggleGroupItem>
             </ToggleGroup>
           </div>
+          {data.shift.names.length > 0 ? (
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border bg-card px-3 py-2 text-sm">
+              <CalendarClock className="size-4 text-muted-foreground" aria-hidden />
+              <span className="text-muted-foreground">Smjena: {data.shift.names.join(", ")}</span>
+              <span aria-hidden className="text-muted-foreground">
+                ·
+              </span>
+              {data.shift.myTables ? (
+                <span className="font-medium">
+                  Vaši stolovi: <span className="num">{data.shift.myTables}</span>
+                </span>
+              ) : (
+                <span className="text-muted-foreground">Nemate dodijeljen rejon u ovoj smjeni.</span>
+              )}
+            </p>
+          ) : null}
           {tables.length === 0 ? (
             <EmptyState
               icon={CheckCheck}
@@ -204,8 +228,9 @@ function TableCard({ table: t, onOpen }: { table: WaiterTable; onOpen: () => voi
       className={cn(
         "group relative flex h-full min-h-36 w-full flex-col overflow-hidden rounded-xl border bg-card p-3 text-left transition-shadow hover:shadow-md",
         free && "border-dashed bg-transparent",
+        t.section.mine && "ring-2 ring-primary/50",
       )}
-      aria-label={`Sto ${t.number}`}
+      aria-label={`Sto ${t.number}${t.section.mine ? ", vaš rejon" : ""}`}
     >
       {!free ? <span className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: color }} aria-hidden /> : null}
       <div className="flex items-start justify-between gap-2">
@@ -236,6 +261,11 @@ function TableCard({ table: t, onOpen }: { table: WaiterTable; onOpen: () => voi
       <p className="mt-1 truncate text-xs text-muted-foreground">
         {t.name === `Sto ${t.number}` ? `${t.capacity} mjesta` : `${t.name}, ${t.capacity} mjesta`}
       </p>
+      {t.section.names.length > 0 ? (
+        <p className={cn("truncate text-xs", t.section.mine ? "font-medium text-primary" : "text-muted-foreground")}>
+          {t.section.mine ? "Vaš sto" : t.section.names.join(", ")}
+        </p>
+      ) : null}
       <div className="mt-auto space-y-2 pt-3">
         <TableStatusPill status={t.status} className="max-w-full" />
         {!free ? (

@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import {
   BarChart3,
   Building2,
+  CalendarClock,
   ChefHat,
   ClipboardList,
   ConciergeBell,
@@ -62,6 +63,7 @@ const MANAGER_NAV: { label: string; items: NavItem[] }[] = [
       { href: "/manager/menu", label: "Meni", icon: UtensilsCrossed },
       { href: "/manager/tables", label: "Stolovi i QR", icon: QrCode },
       { href: "/manager/staff", label: "Osoblje", icon: UsersRound },
+      { href: "/manager/shifts", label: "Smjene i rejoni", icon: CalendarClock },
       { href: "/manager/settings", label: "Postavke", icon: Settings },
     ],
   },
