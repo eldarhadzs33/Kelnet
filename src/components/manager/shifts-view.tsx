@@ -57,7 +57,7 @@ export function ShiftsView() {
     <>
       <PageHeader
         title="Smjene i rejoni"
-        description="Odredite smjene i koji konobar poslužuje koje stolove u svakoj smjeni. Konobar vidi svoje stolove na svom ekranu."
+        description="Odredite smjene i koji konobar poslužuje koje stolove u svakoj smjeni. Dok smjena traje, konobar na svom ekranu vidi samo svoje stolove."
         actions={
           <Button onClick={() => setShiftDialog({ shift: null })}>
             <Plus />
@@ -132,7 +132,11 @@ function ShiftCard({
               <span className="rounded-full bg-[color-mix(in_oklab,var(--status-free)_12%,transparent)] px-2 py-0.5 text-xs font-medium text-[var(--status-free)]">
                 Sada traje
               </span>
-            ) : null}
+            ) : (
+              <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                Ne traje sada
+              </span>
+            )}
           </h2>
           <p className="num text-sm text-muted-foreground">
             {shift.startTime}–{shift.endTime}

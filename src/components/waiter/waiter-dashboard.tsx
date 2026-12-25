@@ -128,7 +128,7 @@ export function WaiterDashboard() {
               aria-label="Filter stolova"
             >
               <ToggleGroupItem value="all">Svi</ToggleGroupItem>
-              {data.shift.myTables ? (
+              {data.shift.myTables && !data.shift.onlyMine ? (
                 <ToggleGroupItem value="mine">
                   Moji ({data.tables.filter((t) => t.section.mine).length})
                 </ToggleGroupItem>
@@ -138,6 +138,12 @@ export function WaiterDashboard() {
               <ToggleGroupItem value="free">Slobodni</ToggleGroupItem>
             </ToggleGroup>
           </div>
+          {data.shift.configured && data.shift.names.length === 0 ? (
+            <p className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground">
+              <CalendarClock className="size-4" aria-hidden />
+              Nijedna smjena trenutno ne traje, pa su prikazani svi stolovi.
+            </p>
+          ) : null}
           {data.shift.names.length > 0 ? (
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border bg-card px-3 py-2 text-sm">
               <CalendarClock className="size-4 text-muted-foreground" aria-hidden />
@@ -150,7 +156,9 @@ export function WaiterDashboard() {
                   Vaši stolovi: <span className="num">{data.shift.myTables}</span>
                 </span>
               ) : (
-                <span className="text-muted-foreground">Nemate dodijeljen rejon u ovoj smjeni.</span>
+                <span className="text-muted-foreground">
+                  Nemate dodijeljen rejon u ovoj smjeni, pa su prikazani svi stolovi.
+                </span>
               )}
             </p>
           ) : null}

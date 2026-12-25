@@ -92,7 +92,7 @@ describe("shifts and table sections", () => {
     await deleteShift(m, shift.id);
   });
 
-  it("shows the waiter their own tables during the current shift", async () => {
+  it("shows a waiter only their own tables during the current shift; managers see all", async () => {
     const m = await staff("manager@central.test");
     const waiterCtx = await staff("waiter@central.test");
     const waiter = await membershipOf("waiter@central.test");
@@ -103,18 +103,49 @@ describe("shifts and table sections", () => {
 
     const noon = new Date("2026-12-25T11:00:00Z"); // 12:00 in Sarajevo
     const sections = await getCurrentSections(waiterCtx, noon);
+    expect(sections.configured).toBe(true);
     expect(sections.shiftNames).toEqual(["Cijeli dan (00:00–23:59)"]);
 
-    const overview = await getWaiterOverview(waiterCtx);
-    expect(overview.shift.myTables).toBe("1–3");
-    const t1 = overview.tables.find((t) => t.number === 1)!;
-    const t4 = overview.tables.find((t) => t.number === 4)!;
-    const t9 = overview.tables.find((t) => t.number === 9)!;
-    expect(t1.section).toEqual({ names: ["Kenan Mujić"], mine: true });
-    expect(t4.section.mine).toBe(false);
-    expect(t4.section.names).toHaveLength(1);
-    expect(t9.section).toEqual({ names: [], mine: false });
+    const forWaiter = await getWaiterOverview(waiterCtx);
+    expect(forWaiter.shift).toMatchObject({ onlyMine: true, myTables: "1–3" });
+    expect(forWaiter.tables.map((t) => t.number)).toEqual([1, 2, 3]);
+    expect(forWaiter.tables.every((t) => t.section.mine)).toBe(true);
+    const myIds = new Set(forWaiter.tables.map((t) => t.id));
+    expect(forWaiter.alerts.every((a) => myIds.has(a.tableId))).toBe(true);
+    expect(forWaiter.counters.freeTables + forWaiter.counters.occupiedTables).toBe(3);
 
+    const forManager = await getWaiterOverview(m);
+    expect(forManager.shift.onlyMine).toBe(false);
+    const allActive = await db.table.count({ where: { restaurantId: m.restaurantId, active: true } });
+    expect(forManager.tables).toHaveLength(allActive);
+    expect(forManager.tables.find((t) => t.number === 1)!.section).toEqual({ names: ["Kenan Mujić"], mine: false });
+    expect(forManager.tables.find((t) => t.number === 4)!.section.mine).toBe(true);
+    expect(forManager.tables.find((t) => t.number === 9)!.section).toEqual({ names: [], mine: false });
+
+    await deleteShift(m, shift.id);
+  });
+
+  it("shows every table to the waiter when their shift is not on", async () => {
+    const m = await staff("manager@central.test");
+    const waiterCtx = await staff("waiter@central.test");
+    const waiter = await membershipOf("waiter@central.test");
+    // A one-minute shift that is almost never on: the waiter keeps the full view.
+    const now = new Date();
+    const local = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Sarajevo",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(now);
+    const startH = (Number(local.slice(0, 2)) + 12) % 24;
+    const start = `${String(startH).padStart(2, "0")}:00`;
+    const end = `${String(startH).padStart(2, "0")}:01`;
+    const shift = await createShift(m, { name: "Druga smjena", startTime: start, endTime: end });
+    await createAssignment(m, shift.id, { membershipId: waiter.id, tableFrom: 1, tableTo: 3 });
+
+    const overview = await getWaiterOverview(waiterCtx);
+    expect(overview.shift).toMatchObject({ configured: true, names: [], onlyMine: false, myTables: null });
+    expect(overview.tables.length).toBeGreaterThan(3);
     await deleteShift(m, shift.id);
   });
 

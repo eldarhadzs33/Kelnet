@@ -180,28 +180,39 @@ export async function getWaiterOverview(ctx: StaffContext) {
     };
   });
 
-  const allOrders = tables.flatMap((t) => t.sessions[0]?.orders ?? []);
+  // A waiter with a section in the current shift sees only their own tables (and their
+  // requests). Managers, and waiters without a section right now, see every table.
+  const onlyMine = ctx.role === "WAITER" && cards.some((c) => c.section.mine);
+  const visibleCards = onlyMine ? cards.filter((c) => c.section.mine) : cards;
+  const visibleIds = new Set(visibleCards.map((c) => c.id));
+  const visibleAlerts = onlyMine ? alerts.filter((a) => visibleIds.has(a.tableId)) : alerts;
+
+  const allOrders = tables.filter((t) => visibleIds.has(t.id)).flatMap((t) => t.sessions[0]?.orders ?? []);
   const priority: Record<WaiterAlert["kind"], number> = { BILL: 0, NEW_ORDER: 1, READY: 2, CALL_WAITER: 3 };
-  alerts.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || priority[a.kind] - priority[b.kind]);
+  visibleAlerts.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || priority[a.kind] - priority[b.kind]);
 
   const myTableNumbers = cards.filter((c) => c.section.mine).map((c) => c.number);
   return {
-    tables: cards,
-    alerts,
+    tables: visibleCards,
+    alerts: visibleAlerts,
     shift: {
+      /** Whether the restaurant has any shifts set up. */
+      configured: sections.configured,
+      /** True when the list is limited to the caller's own section. */
+      onlyMine,
       /** Shifts on right now, e.g. "Jutarnja (07:00–15:00)". */
       names: sections.shiftNames,
       /** The caller's own tables this shift, e.g. "1–5, 9"; null when they have no section. */
       myTables: myTableNumbers.length > 0 ? describeTableNumbers(myTableNumbers) : null,
     },
     counters: {
-      freeTables: cards.filter((c) => c.status === "FREE").length,
-      occupiedTables: cards.filter((c) => c.status !== "FREE").length,
+      freeTables: visibleCards.filter((c) => c.status === "FREE").length,
+      occupiedTables: visibleCards.filter((c) => c.status !== "FREE").length,
       pendingOrders: allOrders.filter((o) => o.status === "PENDING").length,
       inPreparationOrders: allOrders.filter((o) => o.status === "ACCEPTED" || o.status === "IN_PREPARATION").length,
       readyOrders: allOrders.filter((o) => o.status === "READY").length,
-      callRequests: alerts.filter((a) => a.kind === "CALL_WAITER").length,
-      billRequests: alerts.filter((a) => a.kind === "BILL").length,
+      callRequests: visibleAlerts.filter((a) => a.kind === "CALL_WAITER").length,
+      billRequests: visibleAlerts.filter((a) => a.kind === "BILL").length,
       completedToday,
     },
     statusMeta: TABLE_STATUS_META,

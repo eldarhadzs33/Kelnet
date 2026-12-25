@@ -256,6 +256,8 @@ export async function getCurrentSections(ctx: StaffContext, now: Date = new Date
   const active = shifts.filter((s) => isShiftActiveAt(s, localTime));
   const assignments = active.flatMap((s) => s.assignments);
   return {
+    /** Whether the restaurant uses shifts at all. */
+    configured: shifts.length > 0,
     shiftNames: active.map((s) => `${s.name} (${s.startTime}–${s.endTime})`),
     assignments: assignments.map((a) => ({
       tableFrom: a.tableFrom,
